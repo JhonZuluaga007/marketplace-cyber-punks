@@ -1,32 +1,40 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity ^0.8.9;
 
 import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721Enumerable.sol";
-import "@openzeppelin/contracts/utils/Counters.sol";
+import "@openzeppelin/contracts/token/common/ERC2981.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Base64.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "./PaloPunksDNA.sol";
 
-contract PaloPunks is ERC721, ERC721Enumerable, PaloPunksDNA {
-    using Counters for Counters.Counter;
+contract PaloPunks is ERC721, ERC721Enumerable, ERC2981, Ownable, PaloPunksDNA {
     using Strings for uint256;
 
-    Counters.Counter private _idCounter;
-    uint256 public maxSupply;
+    uint256 private _nextTokenId;
+    uint256 public immutable maxSupply;
+    uint256 public constant MINT_PRICE = 0.01 ether;
     mapping(uint256 => uint256) public tokenDNA;
 
     constructor(uint256 _maxSupply) ERC721("PaloPunks", "PLPKS") {
         maxSupply = _maxSupply;
+        _setDefaultRoyalty(msg.sender, 500); // 5% royalties ERC-2981
     }
 
-    function mint() public {
-        uint256 current = _idCounter.current();
+    function mint() public payable {
+        require(msg.value >= MINT_PRICE, "Insufficient payment");
+        uint256 current = _nextTokenId;
         require(current < maxSupply, "There are no PaloPunks left :(");
 
         tokenDNA[current] = deterministicPseudoRandomDNA(current, msg.sender);
-        _idCounter.increment();
+        _nextTokenId++;
         _safeMint(msg.sender, current);
+    }
+
+    function withdraw() external onlyOwner {
+        (bool ok, ) = owner().call{value: address(this).balance}("");
+        require(ok, "Withdraw failed");
     }
 
     function _baseURI() internal pure override returns (string memory) {
@@ -121,7 +129,7 @@ contract PaloPunks is ERC721, ERC721Enumerable, PaloPunksDNA {
     function supportsInterface(bytes4 _interfaceId)
         public
         view
-        override(ERC721, ERC721Enumerable)
+        override(ERC721, ERC721Enumerable, ERC2981)
         returns (bool)
     {
         return super.supportsInterface(_interfaceId);

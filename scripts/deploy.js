@@ -5,10 +5,11 @@ const deploy = async () => {
 
   console.log("Deploying constract with the account: ", deployer.address);
 
+  const MAX_SUPPLY = 10000;
   const PaloPunks = await ethers.getContractFactory("PaloPunks");
-  const deployed = await PaloPunks.deploy();
+  const deployed = await PaloPunks.deploy(MAX_SUPPLY);
 
-  console.log("Palo Punks is deployend at: ", deployed.address );
+  console.log("Palo Punks is deployed at: ", deployed.address);
 };
 
 deploy()
